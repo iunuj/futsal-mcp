@@ -21,7 +21,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent / "mcp_server"))
 
-import server  # noqa: E402  MCP 서버의 도구 함수(record_match, get_matches, get_stats, delete_match)
+import server  # noqa: E402  MCP 서버의 도구 함수(record_match, update_match, get_matches, get_stats, delete_match)
 
 KEY_FILE = ROOT / ".key"
 
@@ -80,9 +80,26 @@ async def matches(request: Request) -> JSONResponse:
     )
 
 
-async def delete(request: Request) -> JSONResponse:
-    result = server.delete_match(int(request.path_params["match_id"]))
-    return JSONResponse(result, status_code=200 if result.get("ok") else 404)
+async def one_match(request: Request) -> JSONResponse:
+    match_id = int(request.path_params["match_id"])
+    if request.method == "DELETE":
+        result = server.delete_match(match_id)
+        return JSONResponse(result, status_code=200 if result.get("ok") else 404)
+
+    # PUT: 예정 경기에 결과를 넣거나 결과를 고친다
+    body = await request.json()
+    try:
+        players = [server.Player(**p) for p in body.get("players", []) if str(p.get("name", "")).strip()]
+        result = server.update_match(
+            match_id=match_id,
+            our_score=int(body.get("our_score", 0)),
+            their_score=int(body.get("their_score", 0)),
+            players=players,
+            memo=str(body["memo"]) if "memo" in body else None,
+        )
+    except (ValidationError, ValueError, TypeError):
+        result = {"ok": False, "error": "입력값을 확인해 주세요. 골·어시스트는 0 이상의 숫자여야 합니다."}
+    return JSONResponse(result, status_code=200 if result.get("ok") else 400)
 
 
 async def stats(request: Request) -> JSONResponse:
@@ -131,7 +148,7 @@ mcp_app.router.routes.extend(
     [
         Route("/", page),
         Route("/api/matches", matches, methods=["GET", "POST"]),
-        Route("/api/matches/{match_id:int}", delete, methods=["DELETE"]),
+        Route("/api/matches/{match_id:int}", one_match, methods=["PUT", "DELETE"]),
         Route("/api/stats", stats),
     ]
 )
