@@ -92,6 +92,26 @@ Claude Code를 껐다 켜고 `/mcp`에서 `futsal-record`를 확인한 뒤 위�
 브라우저에서 http://127.0.0.1:8000 을 엽니다. 팀 전적, 선수 순위, 경기 목록을 보고 경기를 기록·삭제할 수 있습니다.
 `web/app.py`는 MCP 서버의 도구 함수를 그대로 불러 쓰므로 규칙(골 합계 검사 등)과 `futsal.db`가 챗봇·Claude Code와 같습니다.
 
+처음 켜면 비밀 키를 만들어 `web/.key`에 저장하고(깃에는 안 올라감), 키가 붙은 주소를 출력합니다.
+키 없이 열면 401이 나옵니다.
+
+### 4. 휴대폰(Claude 모바일 앱)에서 쓰기
+
+서버는 이 컴퓨터에 두고 터널로 밖에서 들어오게 합니다. `web/app.py`가 웹사이트와 원격 MCP(`/mcp/키`)를 같이 엽니다.
+
+```bash
+brew install cloudflared                       # 처음 한 번
+.venv/bin/python web/app.py                    # 터미널 1
+cloudflared tunnel --url http://127.0.0.1:8000 # 터미널 2: https://xxxx.trycloudflare.com 주소가 나옴
+```
+
+- **웹사이트**: 휴대폰 브라우저로 `https://xxxx.trycloudflare.com/?key=키` 를 한 번 열면 그다음부터는 키 없이 열립니다.
+- **Claude 앱**: claude.ai → 설정 → 커넥터 → 커스텀 커넥터 추가에 `https://xxxx.trycloudflare.com/mcp/키` 를 넣습니다.
+  모바일 앱에서도 같은 커넥터가 보이고, "오늘 경기 기록해 줘"처럼 말하면 됩니다.
+- 컴퓨터가 꺼지거나 잠자기에 들어가면 안 됩니다(`caffeinate -i`로 잠자기를 막을 수 있음).
+- 임시 터널은 다시 켤 때마다 주소가 바뀝니다. 그때는 커넥터 주소를 새 주소로 고칩니다. 새 주소는 1~2분 뒤부터 열립니다.
+- 키가 새면 `web/.key`를 지우고 서버를 다시 켜면 새 키가 만들어집니다.
+
 ### 서버만 확인하기
 
 ```bash
